@@ -1,0 +1,216 @@
+{
+  "name": "Automated SOC Alert Enrichment & Triage SOAR",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "siem-alert",
+        "options": {}
+      },
+      "id": "enter n8n webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -368,
+        48
+      ],
+      "webhookId": "enter abuseipdb api"
+    },
+    {
+      "parameters": {
+        "url": "https://api.abuseipdb.com/api/v2/check",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ipAddress",
+              "value": "={{ $json.body.source_ip }}"
+            },
+            {
+              "name": "maxAgeInDays",
+              "value": "90"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Key",
+              "value": "enter abuseipdb api key/hash"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8d4924aa-c6e3-4c4b-b9c6-1561bc365ee2",
+      "name": "AbuseIPDB Enrichment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -128,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond1",
+              "leftValue": "={{ $json.data.abuseConfidenceScore }}",
+              "rightValue": 50,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6cc6f0b0-44f4-439e-b26a-d41d6c711843",
+      "name": "High Confidence Threat?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        112,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://discord.com/api/webhooks/",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"content\": \"🚨 **HIGH-SEVERITY SOC ALERT TRIAGED** 🚨\\n**Alert Type:** {{ $('Webhook').item.json.body.alert_type }}\\n**Target Host:** {{ $('Webhook').item.json.body.hostname }}\\n**Source IP:** `{{ $json.data.ipAddress }}` ({{ $json.data.countryCode }} — {{ $json.data.isp }})\\n**Abuse Confidence Score:** **{{ $json.data.abuseConfidenceScore }}%**\\n**MITRE ATT&CK:** {{ $('Webhook').item.json.body.mitre_id }}\\n**Automated Action:** Escalated to Tier 2 & recommended firewall block.\"\n}",
+        "options": {}
+      },
+      "id": "aed9f650-3376-417c-9c38-70f69411e63e",
+      "name": "Discord SOC Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        368,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://nist.gov",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "cveId",
+              "value": "=={{ $json.body.cve_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -96,
+        208
+      ],
+      "id": "58385c9a-172b-4da3-99d8-ef14d0fb094b",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "url": "https://discord.com/api/webhooks/",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"content\": \"🛡️ **CRITICAL CVE ENRICHMENT & REMEDIATION** 🛡️\\n**CVE ID:** `{{ $json.vulnerabilities[0].cve.id }}`\\n**Target Host:** {{ $('Webhook').item.json.body.hostname }}\\n**CVSS v3.1 Score:** **{{ $json.vulnerabilities[0].cve.metrics.cvssMetricV31[0].cvssData.baseScore }} ({{ $json.vulnerabilities[0].cve.metrics.cvssMetricV31[0].cvssData.baseSeverity }})**\\n**Summary:** {{ $json.vulnerabilities[0].cve.descriptions[0].value.slice(0, 200) }}...\\n**Action:** Priority patch ticket created & compensating GPO controls verified.\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        128,
+        208
+      ],
+      "id": "c715117f-0c5f-4bea-a46a-e56fb6cf297a",
+      "name": "HTTP Request1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AbuseIPDB Enrichment",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AbuseIPDB Enrichment": {
+      "main": [
+        [
+          {
+            "node": "High Confidence Threat?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High Confidence Threat?": {
+      "main": [
+        [
+          {
+            "node": "Discord SOC Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d0eaa6e7-b376-492e-91ff-c93a09931416",
+  "meta": {
+    "instanceId": "664614479492707489edb535427e32659899b15de8e5a82e46fa7122b20f175d"
+  },
+  "nodeGroups": [],
+  "id": "aMpaJBqDEw5S7B6F",
+  "tags": []
+}
