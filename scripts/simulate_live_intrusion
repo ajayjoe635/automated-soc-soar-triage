@@ -1,0 +1,41 @@
+import urllib.request
+import json
+import time
+import random
+
+WEBHOOK_URL = "http://localhost:5678/webhook/siem-alert"
+
+intrusion_scenarios = [
+    {"alert_type": "SSH Brute-Force Attack Detected", "hostname": "KALI-SEC-SRV01.corp.local", "source_ip": "185.220.101.1", "cve_id": "CVE-2024-6387", "mitre_id": "T1110"},
+    {"alert_type": "External Nmap SYN Port Scan", "hostname": "KALI-SEC-SRV01.corp.local", "source_ip": "89.248.165.146", "cve_id": "CVE-2021-34527", "mitre_id": "T1046"},
+    {"alert_type": "Unauthorized Sudoers / Root Escalation", "hostname": "KALI-SEC-SRV01.corp.local", "source_ip": "45.155.205.233", "cve_id": "CVE-2021-4034", "mitre_id": "T1548.003"},
+    {"alert_type": "Suspicious Reverse Shell (/bin/bash -i)", "hostname": "KALI-SEC-SRV01.corp.local", "source_ip": "185.220.101.4", "cve_id": "CVE-2024-21413", "mitre_id": "T1059.004"},
+    {"alert_type": "Outbound Cobalt Strike C2 Beacon", "hostname": "KALI-SEC-SRV01.corp.local", "source_ip": "185.220.101.1", "cve_id": "CVE-2020-1472", "mitre_id": "T1071.001"},
+    {"alert_type": "Abnormal SSH Lateral Pivot to DC01", "hostname": "DC01.corp.local", "source_ip": "45.155.205.233", "cve_id": "CVE-2021-34527", "mitre_id": "T1021.004"},
+    {"alert_type": "APT Repository Update Check", "hostname": "KALI-SEC-SRV01.corp.local", "source_ip": "8.8.8.8", "cve_id": "CVE-2021-34527", "mitre_id": "T1071"},
+    {"alert_type": "Systemd NTP Time Synchronization", "hostname": "KALI-SEC-SRV01.corp.local", "source_ip": "1.1.1.1", "cve_id": "CVE-2021-34527", "mitre_id": "T1071"}
+]
+
+print("[*] Starting continuous live intrusion telemetry stream -> Ctrl+C to stop...\n")
+count = 0
+
+try:
+    while True:
+        count += 1
+        event = random.choice(intrusion_scenarios)
+        req = urllib.request.Request(
+            WEBHOOK_URL,
+            data=json.dumps(event).encode("utf-8"),
+            headers={"Content-Type": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(req) as resp:
+                status = resp.read().decode()
+                print(f"[Event #{count}] {event['hostname']} | {event['alert_type']} ({event['source_ip']} / {event['cve_id']}) -> {status}")
+        except Exception as e:
+            print(f"[Event #{count}] Webhook error: {e}")
+
+        time.sleep(6)
+except KeyboardInterrupt:
+    print(f"\n[STOPPED] Stream stopped by user after {count} simulated SOC events.")
+
